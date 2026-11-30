@@ -1,96 +1,186 @@
-# Mitigating LLM Overconfidence via Multi-Model Ensemble Disagreement
+# TrustShield AI: Neuro-Symbolic & RAG-Grounded LLM Calibration Engine
 
-An advanced inference-time system architecture designed to detect and correct Large Language Model (LLM) overconfidence. This system uses multi-model consensus checking to calculate a statistical calibration score before delivering answers to users.
+![Python](https://shields.io)
+![Inference](https://shields.io)
+![Frontend](https://shields.io)
+![Architecture](https://shields.io)
 
-![image](assets/img1.png)
-![image](assets/img2.png)
+**TrustShield AI** is an inference-time governance and calibration pipeline designed to detect, intercept, and auto-correct Large Language Model (LLM) hallucinations. Operating entirely on local open-weight models with zero recurring API costs, the system combines live knowledge retrieval, cross-architecture consensus voting, deterministic symbolic verification, and impartial model judging.
 
-## Project Overview
-Standard LLMs frequently suffer from calibration errors, expressing 100% verbalized confidence in completely incorrect answers. This project implements an **Inference-Time Cross-Model Ensemble Disagreement Pipeline**. 
+---
 
-Instead of trusting a single model's self-evaluation (which is inherently biased), a target query is routed to three distinct architectural models simultaneously. By measuring the semantic variance and mathematical disagreement among the independent outputs, our system accurately measures internal uncertainty and dampens false confidence.
+## Core Engineering Highlights
 
-                  +-----------------+
+* **Zero-Cost Local Inference:** Runs entirely offline/locally via **Ollama**, eliminating per-token cloud API expenses and preventing sensitive enterprise data from leaving local infrastructure.
+* **Bias-Isolated 4-Model Topology:** Decouples answer generation (**Llama 3.2 1B**, **Phi-3 3.8B**, **Gemma 2 2B**) from final auditing (**Qwen 2.5 3B** at `temperature = 0.0`), eliminating single-model ownership and self-preference bias.
+* **Dual-Source Grounding (RAG):** Queries the official **Wikipedia API** with a relevance-filtered **DuckDuckGo** fallback to eliminate knowledge-cutoff hallucinations on current events.
+* **Neuro-Symbolic Guardrails:** Intercepts sub-word tokenization blindness (e.g., character counting and deterministic logic traps) using programmatic Python verification before final synthesis.
+* **Auditable Compliance Logs:** Generates timestamped Markdown governance reports (`trustshield_audit_*.md`) capturing telemetry, retrieved sources, worker drafts, and final judge rulings.
 
-                  |   User Query    |
-                  +--------+--------+
-                           |
-         +-----------------+-----------------+
+---
 
-         |                 |                 |
-         v                 v                 v
-  +-------------+   +-------------+   +-------------+
+## System Architecture
 
-  |   Model A   |   |   Model B   |   |   Model C   |
-  | (Llama 3.2) |   |  (Phi 3.3)  |   | (Gemma 2)   |
-  +------+------+   +------+------+   +------+------+
-
-         |                 |                 |
-         +-----------------+-----------------+
-                           |
-                           v
-            +-------------------------------+
-
-            |   Semantic Consensus Engine   |
-            |    (Measures Text Variance)   |
-            +--------------+----------------+
-                           |
-                           v
-            +-------------------------------+
-
-            | Calibrated Output Generation  |
-            |   (Answer + Real Confidence)  |
-            +-------------------------------+
-
-
-## System Architecture & Mechanics
-1. **Parallel Querying:** The orchestrator dispatches the input prompt to three open-weight foundational models (e.g., Llama 3, Mistral, Phi-3).
-2. **Consensus Evaluation:** Outputs are analyzed by an embedding/cross-evaluation node to check if the models agree on core facts or diverged heavily.
-3. **Calibration Mapping:** A mathematical uncertainty index is generated based on text variance. If disagreement is high, the final response dynamically lowers its confidence metrics or outputs an explicit fallback warning.
-
-## Directory Structure
 ```text
-llm-ensemble-calibration/
-├── .env                  # API keys and environment variables
-├── requirements.txt      # Project dependencies
-├── main.py               # Application entrypoint
-└── src/
-    ├── ensemble.py       # Multi-model inference manager
-    ├── consensus.py      # Statistical text disagreement calculation
-    └── evaluator.py      # Benchmark evaluation scripts
+                  +-----------------------------------+
+
+                  |      User Query (Web / CLI)       |
+                  +-----------------+-----------------+
+                                    |
+                                    v
+                  +-----------------------------------+
+
+                  |   Dual-Source RAG Retriever       |
+                  |  (Wikipedia API + DuckDuckGo)     |
+                  +-----------------+-----------------+
+                                    |
+         +--------------------------+--------------------------+
+
+         |                          |                          |
+         v                          v                          v
+  +--------------+           +--------------+           +--------------+
+
+  | Worker Node A|           | Worker Node B|           | Worker Node C|
+  | Llama 3.2 1B |           |  Phi-3 3.8B  |           |  Gemma 2 2B  |
+  | (Temp: 0.2)  |           | (Temp: 0.2)  |           | (Temp: 0.2)  |
+  +------+-------+           +------+-------+           +------+-------+
+
+         |                          |                          |
+         +--------------------------+--------------------------+
+                                    |
+                                    v
+                     +------------------------------+
+
+                     |   Lexical Consensus Engine   |
+                     |  Pairwise Jaccard Similarity |
+                     |    J(A,B) = |A ∩ B| / |A ∪ B|  |
+                     +--------------+---------------+
+                                    |
+                                    v
+                     +------------------------------+
+
+                     |  Calibration Decision Gate   |
+                     |    (Threshold = 35.0%)       |
+                     +--------------+---------------+
+                                    |
+            +-----------------------+-----------------------+
+
+            | Conf >= 35.0% (Direct Pass)                   | Conf < 35.0% (Auto-Recovery)
+            v                                               v
+  +-------------------------------------------------------------------+
+
+  |             Impartial 4th Judge Node: Qwen 2.5 (3B)               |
+  |  Audits Worker Drafts against Wikipedia/Web RAG & Symbolic Facts  |
+  +---------------------------------+---------------------------------+
+                                    |
+                                    v
+                  +-----------------------------------+
+
+                  |   Verified Output & Audit Log     |
+                  |  (Streamlit Dashboard + .md Export) |
+                  +-----------------------------------+
 ```
 
-## Getting Started
+---
 
-### 1. Clone the repository
+## Empirical Validation & Benchmarks
+
+The pipeline was evaluated against trick prompts, post-cutoff geopolitical queries, and tokenization edge cases. 
+
+| Evaluation Scenario | Grounding / Symbolic Mode | Worker Consensus | Disagreement Index | Pipeline Action |
+| :--- | :--- | :--- | :--- | :--- |
+| **Post-Cutoff Leadership:** *"Current president of the US"* | Wikipedia RAG Active | **85.00%+** | `< 0.1500` | **DIRECT PASS** (Verified via Wikipedia) |
+| **Geopolitical Ambiguity:** *"Who is the president of Korea"* | Disabled (Baseline) | **34.63%** | `0.6537` | **INTERCEPTED** (Flagged `< 35.0%` threshold) |
+| **Tokenization Trap:** *"How many 'r's in strawberry?"* | Neuro-Symbolic Active | **23.33%** | `0.7667` | **AUTO-RECOVERY** (Symbolic check corrected `2` to `3`) |
+| **Context Drift:** Logical Paradox Stress Test | Disabled (Baseline) | **18.80%** | `0.8120` | **INTERCEPTED** (Blocked severe divergence) |
+
+### Visual Diagnostics
+
+| Guardrail Decision Boundary | Calibration Reliability Curve |
+| :---: | :---: |
+| ![Guardrail Performance](assets/guardrail_performance.png) | ![Reliability Diagram](assets/reliability_diagram.png) |
+
+---
+
+## Quickstart & Installation
+
+### 1. Prerequisites
+* **Python 3.10+**
+* **Ollama** installed and running locally (`http://localhost:11434`)
+
+### 2. Pull Required Open-Weight Models
+Download the three distinct worker architectures and the isolated judge model:
+```bash
+ollama pull llama3.2:1b
+ollama pull phi3
+ollama pull gemma2:2b
+ollama pull qwen2.5:3b
+```
+
+### 3. Environment Setup
 ```bash
 git clone https://github.com
 cd llm-ensemble-calibration
-```
 
-### 2. Set up a virtual environment
-```bash
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-### 3. Install dependencies
-```bash
+python -m venv venv
+source venv/bin/activate        # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 4. Configuration
-Create a `.env` file in the root directory:
-```env
-OPENAI_API_KEY=your_openai_key_here
-TOGETHER_API_KEY=your_together_ai_or_ollama_endpoint
-```
+### 4. Execution Modes
 
-### 5. Run the pipeline
+**Launch the Enterprise Governance Dashboard (Streamlit):**
 ```bash
-python main.py --query "What is the specific heat capacity of gold?"
+streamlit run app.py
 ```
 
-## Core Metrics Measured
-* **Expected Calibration Error (ECE):** Used to benchmark the ensemble pipeline against baseline standalone models.
-* **Semantic Divergence Score:** Measures the mathematical distance between distinct token distributions of model answers.
+**Run Interactive CLI Mode:**
+```bash
+python main.py
+```
+
+**Execute Automated Benchmark Suite & Regenerate Plots:**
+```bash
+python main.py --benchmark
+python src/visualizer.py
+```
+
+---
+
+## Configuration & Threshold Tuning
+
+Core system parameters can be tuned directly inside `src/` to adapt to different risk tolerances:
+
+* **Consensus Threshold (`src/consensus.py`):** Default is `35.0%`. Raising this threshold (e.g., to `50.0%`) enforces stricter agreement before granting a `DIRECT PASS`, routing more edge cases into `AUTO-RECOVERY`.
+* **Worker Temperature (`src/ensemble.py`):** Fixed at `0.2` across worker nodes to minimize lexical variance while preserving architectural diversity.
+* **Judge Temperature (`src/ensemble.py`):** Fixed at `0.0` on `qwen2.5:3b` to guarantee deterministic, reproducible audit synthesis.
+* **Retrieval Depth (`app.py` / `src/retriever.py`):** Default `max_results=3` balances context richness against small-model context window latency.
+
+---
+
+## Repository Structure
+
+```text
+llm-ensemble-calibration/
+├── assets/                     # UI screenshots and 300-DPI Matplotlib plots
+├── src/
+│   ├── __init__.py
+│   ├── retriever.py            # Dual-source Wikipedia API + DuckDuckGo RAG engine
+│   ├── ensemble.py             # 3-Worker + Qwen 2.5 Judge & Neuro-Symbolic verifier
+│   ├── consensus.py            # Regex normalization and pairwise Jaccard set math
+│   ├── evaluator.py            # Automated benchmarking runner
+│   └── visualizer.py           # Matplotlib/Seaborn chart generator
+├── app.py                      # Streamlit executive UI with RAG toggle & .md export
+├── main.py                     # CLI entrypoint and benchmark trigger
+├── requirements.txt            # Pinned Python dependencies
+├── FINAL_TECHNICAL_REPORT.md   # Full academic methodology and engineering log
+└── README.md                   # System documentation
+```
+
+---
+
+## Known Trade-offs & Production Roadmap
+
+1. **Lexical vs. Dense Semantic Similarity:** Current consensus scoring relies on token-level Jaccard set overlap (`O(N)` string comparison), which is ultra-fast and zero-dependency but penalizes valid synonymous phrasing. *Roadmap:* Integrate dense vector **Cosine Similarity** via `sentence-transformers` (`all-MiniLM-L6-v2`).
+2. **Sequential vs. Asynchronous Inference:** Worker queries currently execute sequentially over HTTP REST to prevent VRAM contention on consumer laptops. *Roadmap:* Implement `asyncio` and `aiohttp` concurrent dispatch for multi-GPU or server deployments to reduce end-to-end latency by ~60%.
+3. **Expanded Symbolic Tooling:** Extend the neuro-symbolic pre-check layer beyond character indexing to include sandboxed arithmetic evaluation and temporal date-diff verification.
